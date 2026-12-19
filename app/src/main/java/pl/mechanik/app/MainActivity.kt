@@ -39,6 +39,9 @@ fun MechanikApp() {
     var model by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
     var engine by remember { mutableStateOf("") }
+    var vin by remember { mutableStateOf("") }
+    var registration by remember { mutableStateOf("") }
+    var fuel by remember { mutableStateOf("") }
     var dtcQuery by remember { mutableStateOf("") }
     var serviceRecords by remember { mutableStateOf(loadServiceRecords(context)) }
     var serviceVehicleKey by remember { mutableStateOf("") }
@@ -297,14 +300,17 @@ fun MechanikApp() {
                                 OutlinedTextField(value = year, onValueChange = { year = it }, label = { Text("Rok produkcji") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Spacer(Modifier.height(8.dp))
                                 OutlinedTextField(value = engine, onValueChange = { engine = it }, label = { Text("Silnik / pojemność") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = fuel, onValueChange = { fuel = it }, label = { Text("Rodzaj paliwa") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = registration, onValueChange = { registration = it }, label = { Text("Numer rejestracyjny") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = vin, onValueChange = { vin = it.uppercase().take(17) }, label = { Text("VIN, maksymalnie 17 znaków") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = {
                                         if (make.isNotBlank() && model.isNotBlank()) {
-                                            val updated = vehicles + GarageVehicle(make.trim(), model.trim(), year.trim(), engine.trim())
+                                            val updated = vehicles + GarageVehicle(make.trim(), model.trim(), year.trim(), engine.trim(), vin.trim(), registration.trim(), fuel.trim())
                                             vehicles = updated
                                             saveVehicles(context, updated)
-                                            make = ""; model = ""; year = ""; engine = ""
+                                            make = ""; model = ""; year = ""; engine = ""; vin = ""; registration = ""; fuel = ""
                                         }
                                     },
                                     enabled = make.isNotBlank() && model.isNotBlank(),
@@ -328,7 +334,8 @@ fun MechanikApp() {
                                 val vehicle = vehicles[index]
                                 CardBlock {
                                     Text("${vehicle.make} ${vehicle.model}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                    Text(listOf(vehicle.year, vehicle.engine).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Brak dodatkowych danych" }, color = Muted, fontSize = 13.sp)
+                                    Text(listOf(vehicle.year, vehicle.engine, vehicle.fuel, vehicle.registration).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Brak dodatkowych danych" }, color = Muted, fontSize = 13.sp)
+                                    if (vehicle.vin.isNotBlank()) Text("VIN: ${vehicle.vin}", color = Muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(8.dp))
                                     TextButton(onClick = {
                                         val updated = vehicles.toMutableList().also { it.removeAt(index) }
