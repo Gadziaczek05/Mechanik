@@ -1,6 +1,8 @@
 package pl.mechanik.app
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -40,6 +42,8 @@ fun MechanikApp() {
     var year by remember { mutableStateOf("") }
     var engine by remember { mutableStateOf("") }
     var vin by remember { mutableStateOf("") }
+    var vinLookupStatus by remember { mutableStateOf("") }
+    var vinLookupBusy by remember { mutableStateOf(false) }
     var registration by remember { mutableStateOf("") }
     var fuel by remember { mutableStateOf("") }
     var dtcQuery by remember { mutableStateOf("") }
@@ -321,7 +325,26 @@ fun MechanikApp() {
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 OutlinedTextField(value = registration, onValueChange = { registration = it }, label = { Text("Numer rejestracyjny") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = vin, onValueChange = { vin = it.uppercase().take(17) }, label = { Text("VIN, maksymalnie 17 znaków") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = vin, onValueChange = { vin = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(17); vinLookupStatus = "" }, label = { Text("VIN, maksymalnie 17 znaków") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedButton(
+                                    onClick = {
+                                        vinLookupBusy = true
+                                        vinLookupStatus = "Pobieranie danych z publicznego dekodera VIN NHTSA…"
+                                        Thread {
+                                            val decoded = VinDecoder.decode(vin)
+                                            Handler(Looper.getMainLooper()).post {
+                                                vinLookupStatus = decoded
+                                                vinLookupBusy = false
+                                            }
+                                        }.start()
+                                    },
+                                    enabled = vin.length == 17 && !vinLookupBusy,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (vinLookupBusy) "Dekodowanie…" else "Dekoduj VIN") }
+                                if (vinLookupStatus.isNotBlank()) {
+                                    Text(vinLookupStatus, color = if (vinLookupStatus.startsWith("Nie udało")) Color(0xFFFFB36B) else Muted, fontSize = 12.sp)
+                                }
+                                Text("Dekoder NHTSA ma ograniczenia dla europejskich wersji pojazdów. Wynik należy porównać z dokumentami auta.", color = Muted, fontSize = 11.sp)
                                 Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = {
