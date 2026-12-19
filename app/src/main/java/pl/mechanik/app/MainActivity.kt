@@ -293,14 +293,33 @@ fun MechanikApp() {
                             CardBlock {
                                 Text("Dodaj pojazd do garażu", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(10.dp))
-                                OutlinedTextField(value = make, onValueChange = { make = it }, label = { Text("Marka") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                val makes = vehicleCatalog.keys.toList()
+                                val selectedModel = vehicleCatalog[make]?.firstOrNull { it.model == model }
+                                CatalogDropdown("Marka", makes, make) {
+                                    make = it
+                                    model = ""
+                                    year = ""
+                                    engine = ""
+                                }
                                 Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                CatalogDropdown("Model", vehicleCatalog[make]?.map { it.model } ?: emptyList(), model, enabled = make.isNotBlank()) {
+                                    model = it
+                                    year = ""
+                                    engine = ""
+                                }
                                 Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(value = year, onValueChange = { year = it }, label = { Text("Rok produkcji") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                CatalogDropdown("Rok produkcji", selectedModel?.years?.reversed() ?: emptyList(), year, enabled = model.isNotBlank()) {
+                                    year = it
+                                }
                                 Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(value = engine, onValueChange = { engine = it }, label = { Text("Silnik / pojemność") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = fuel, onValueChange = { fuel = it }, label = { Text("Rodzaj paliwa") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                CatalogDropdown("Silnik / wersja", selectedModel?.engines ?: emptyList(), engine, enabled = model.isNotBlank()) {
+                                    engine = it
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                CatalogDropdown("Rodzaj paliwa", listOf("Benzyna", "Diesel", "LPG", "Hybryda", "Plug-in hybrid", "Elektryczny", "Inne"), fuel) {
+                                    fuel = it
+                                }
+                                Spacer(Modifier.height(8.dp))
                                 OutlinedTextField(value = registration, onValueChange = { registration = it }, label = { Text("Numer rejestracyjny") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = vin, onValueChange = { vin = it.uppercase().take(17) }, label = { Text("VIN, maksymalnie 17 znaków") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Spacer(Modifier.height(12.dp))
