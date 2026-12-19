@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Background = Color(0xFF080D16)
 private val Surface = Color(0xFF111B2B)
@@ -30,6 +33,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MechanikApp() {
+    val context = LocalContext.current
+    var vehicles by remember { mutableStateOf(loadVehicles(context)) }
+    var make by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("") }
+    var year by remember { mutableStateOf("") }
+    var engine by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Start") }
     var role by remember { mutableStateOf("Kierowca") }
     var selectedDocumentation by remember { mutableStateOf("Schematy elektryczne") }
@@ -115,6 +124,60 @@ fun MechanikApp() {
                             }
                         }
                     }
+                    "Pojazdy" -> {
+                        item {
+                            CardBlock {
+                                Text("Dodaj pojazd do garażu", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedTextField(value = make, onValueChange = { make = it }, label = { Text("Marka") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(value = year, onValueChange = { year = it }, label = { Text("Rok produkcji") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(value = engine, onValueChange = { engine = it }, label = { Text("Silnik / pojemność") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Spacer(Modifier.height(12.dp))
+                                Button(
+                                    onClick = {
+                                        if (make.isNotBlank() && model.isNotBlank()) {
+                                            val updated = vehicles + GarageVehicle(make.trim(), model.trim(), year.trim(), engine.trim())
+                                            vehicles = updated
+                                            saveVehicles(context, updated)
+                                            make = ""; model = ""; year = ""; engine = ""
+                                        }
+                                    },
+                                    enabled = make.isNotBlank() && model.isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Zapisz w garażu") }
+                                Text("Dane są przechowywane lokalnie na tym urządzeniu.", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                        item {
+                            Text("MÓJ GARAŻ", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        }
+                        if (vehicles.isEmpty()) {
+                            item {
+                                CardBlock {
+                                    Text("Garaż jest pusty", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("Dodaj pierwszy samochód. W kolejnych etapach przypiszemy do niego historię serwisu i dokumentację.", color = Muted, fontSize = 13.sp)
+                                }
+                            }
+                        } else {
+                            items(vehicles.size) { index ->
+                                val vehicle = vehicles[index]
+                                CardBlock {
+                                    Text("${vehicle.make} ${vehicle.model}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                    Text(listOf(vehicle.year, vehicle.engine).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Brak dodatkowych danych" }, color = Muted, fontSize = 13.sp)
+                                    Spacer(Modifier.height(8.dp))
+                                    TextButton(onClick = {
+                                        val updated = vehicles.toMutableList().also { it.removeAt(index) }
+                                        vehicles = updated
+                                        saveVehicles(context, updated)
+                                    }) { Text("Usuń pojazd", color = Color(0xFFFF7B7B)) }
+                                }
+                            }
+                        }
+                    }
                     else -> {
                         item {
                             CardBlock {
@@ -183,4 +246,45 @@ private fun DocumentationCard(title: String, description: String, selected: Stri
             Text("›", color = Blue, fontSize = 26.sp)
         }
     }
+}
+
+
+private data class GarageVehicle(
+    val make: String,
+    val model: String,
+    val year: String,
+    val engine: String
+)
+
+private fun loadVehicles(context: android.content.Context): List<GarageVehicle> {
+    val raw = context.getSharedPreferences("mechanik_garage", android.content.Context.MODE_PRIVATE)
+        .getString("vehicles", "[]") ?: "[]"
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            GarageVehicle(
+                item.optString("make"),
+                item.optString("model"),
+                item.optString("year"),
+                item.optString("engine")
+            )
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun saveVehicles(context: android.content.Context, vehicles: List<GarageVehicle>) {
+    val array = JSONArray()
+    vehicles.forEach { vehicle ->
+        array.put(JSONObject().apply {
+            put("make", vehicle.make)
+            put("model", vehicle.model)
+            put("year", vehicle.year)
+            put("engine", vehicle.engine)
+        })
+    }
+    context.getSharedPreferences("mechanik_garage", android.content.Context.MODE_PRIVATE)
+        .edit().putString("vehicles", array.toString()).apply()
 }
