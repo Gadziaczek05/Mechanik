@@ -2,8 +2,9 @@ package pl.mechanik.app
 
 /**
  * Curated starter catalog for dependent vehicle pickers.
- * This is not an exhaustive OEM database. Engine and year options are
- * intentionally shown only where the catalog contains a curated entry.
+ * Starter catalog for choosing common European-market vehicles.
+ * This is not an exhaustive OEM fitment database. Year ranges and engine
+ * labels are indicative and must be confirmed by VIN or OEM documentation.
  */
 internal data class VehicleModelOption(
     val model: String,
@@ -13,7 +14,7 @@ internal data class VehicleModelOption(
 
 internal val vehicleCatalog: Map<String, List<VehicleModelOption>> = linkedMapOf(
     "Audi" to listOf(
-        VehicleModelOption("A3", (1996..2026).map(Int::toString), listOf("1.6 бензyna", "1.8 T", "2.0 TFSI", "1.9 TDI", "2.0 TDI")),
+        VehicleModelOption("A3", (1996..2026).map(Int::toString), listOf("1.6 benzyna", "1.8 T", "2.0 TFSI", "1.9 TDI", "2.0 TDI")),
         VehicleModelOption("A4", (1994..2026).map(Int::toString), listOf("1.8 T", "2.0 TFSI", "3.0 TFSI", "1.9 TDI", "2.0 TDI", "3.0 TDI")),
         VehicleModelOption("A6", (1994..2026).map(Int::toString), listOf("2.0 TFSI", "2.4", "2.8", "3.0 TFSI", "2.0 TDI", "3.0 TDI")),
         VehicleModelOption("Q5", (2008..2026).map(Int::toString), listOf("2.0 TFSI", "3.0 TFSI", "2.0 TDI", "3.0 TDI")),
