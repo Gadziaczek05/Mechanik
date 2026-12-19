@@ -421,7 +421,10 @@ private data class GarageVehicle(
     val make: String,
     val model: String,
     val year: String,
-    val engine: String
+    val engine: String,
+    val vin: String = "",
+    val registration: String = "",
+    val fuel: String = ""
 )
 
 private fun loadVehicles(context: android.content.Context): List<GarageVehicle> {
@@ -435,7 +438,10 @@ private fun loadVehicles(context: android.content.Context): List<GarageVehicle> 
                 item.optString("make"),
                 item.optString("model"),
                 item.optString("year"),
-                item.optString("engine")
+                item.optString("engine"),
+                item.optString("vin"),
+                item.optString("registration"),
+                item.optString("fuel")
             )
         }
     } catch (_: Exception) {
@@ -451,6 +457,9 @@ private fun saveVehicles(context: android.content.Context, vehicles: List<Garage
             put("model", vehicle.model)
             put("year", vehicle.year)
             put("engine", vehicle.engine)
+            put("vin", vehicle.vin)
+            put("registration", vehicle.registration)
+            put("fuel", vehicle.fuel)
         })
     }
     context.getSharedPreferences("mechanik_garage", android.content.Context.MODE_PRIVATE)
