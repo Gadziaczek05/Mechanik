@@ -32,7 +32,8 @@ class MainActivity : ComponentActivity() {
 fun MechanikApp() {
     var selectedTab by remember { mutableStateOf("Start") }
     var role by remember { mutableStateOf("Kierowca") }
-    val tabs = listOf("Start", "Diagnostyka", "Serwis", "Pojazdy", "Konto")
+    var selectedDocumentation by remember { mutableStateOf("Schematy elektryczne") }
+    val tabs = listOf("Start", "Diagnostyka", "Schematy", "Serwis", "Pojazdy", "Konto")
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Background, surface = Surface)) {
         Scaffold(
@@ -44,7 +45,7 @@ fun MechanikApp() {
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
                             icon = {},
-                            label = { Text(tab, fontSize = 10.sp) }
+                            label = { Text(tab, fontSize = 9.sp, maxLines = 1) }
                         )
                     }
                 }
@@ -61,42 +62,71 @@ fun MechanikApp() {
                         color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text("Twoje narzędzia motoryzacyjne", color = Muted, fontSize = 14.sp)
                 }
-                if (selectedTab == "Start") {
-                    item {
-                        CardBlock {
-                            Text("Wybierz tryb aplikacji", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RoleButton("Kierowca", role == "Kierowca") { role = "Kierowca" }
-                                RoleButton("Mechanik", role == "Mechanik") { role = "Mechanik" }
+                when (selectedTab) {
+                    "Start" -> {
+                        item {
+                            CardBlock {
+                                Text("Wybierz tryb aplikacji", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    RoleButton("Kierowca", role == "Kierowca") { role = "Kierowca" }
+                                    RoleButton("Mechanik", role == "Mechanik") { role = "Mechanik" }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(if (role == "Kierowca") "Podstawowa diagnostyka, historia napraw i przypomnienia."
+                                    else "Rozszerzone narzędzia diagnostyczne, dokumentacja i obsługa warsztatu.",
+                                    color = Muted, fontSize = 13.sp)
                             }
-                            Spacer(Modifier.height(8.dp))
-                            Text(if (role == "Kierowca") "Podstawowa diagnostyka, historia napraw i przypomnienia."
-                                else "Rozszerzone narzędzia diagnostyczne i obsługa warsztatu.",
-                                color = Muted, fontSize = 13.sp)
+                        }
+                        item { FeatureCard("Diagnostyka", "Kody błędów i możliwe przyczyny usterek") { selectedTab = "Diagnostyka" } }
+                        item { FeatureCard("Schematy i dokumentacja", "Schematy elektryczne, procedury napraw i dane serwisowe") { selectedTab = "Schematy" } }
+                        item { FeatureCard("Serwis", "Naprawy, koszty, części i historia") { selectedTab = "Serwis" } }
+                        item { FeatureCard("Katalog pojazdów", "Marki, modele, generacje i silniki") { selectedTab = "Pojazdy" } }
+                    }
+                    "Schematy" -> {
+                        item {
+                            CardBlock {
+                                Text("Dokumentacja dla wybranego auta", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Najpierw wybierz pojazd w katalogu. Dokumenty będą filtrowane według generacji, silnika i wyposażenia.",
+                                    color = Muted, fontSize = 13.sp)
+                                Spacer(Modifier.height(10.dp))
+                                Button(onClick = { selectedTab = "Pojazdy" }) { Text("Wybierz pojazd") }
+                            }
+                        }
+                        item {
+                            Text("BIBLIOTEKA TECHNICZNA", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        }
+                        item { DocumentationCard("Schematy elektryczne", "Połączenia ECU, czujników, zasilania i mas", selectedDocumentation) { selectedDocumentation = it } }
+                        item { DocumentationCard("Bezpieczniki i przekaźniki", "Lokalizacje skrzynek, opisy i wartości", selectedDocumentation) { selectedDocumentation = it } }
+                        item { DocumentationCard("Procedury napraw", "Instrukcje demontażu, montażu i ustawień", selectedDocumentation) { selectedDocumentation = it } }
+                        item { DocumentationCard("Momenty dokręcania", "Wartości dla połączeń i podzespołów", selectedDocumentation) { selectedDocumentation = it } }
+                        item { DocumentationCard("Płyny i pojemności", "Oleje, chłodziwa, czynniki i ilości", selectedDocumentation) { selectedDocumentation = it } }
+                        item { DocumentationCard("Diagnostyka podzespołów", "Pomiary, parametry i testy elementów", selectedDocumentation) { selectedDocumentation = it } }
+                        item {
+                            CardBlock {
+                                Text(selectedDocumentation, color = Color.White, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(6.dp))
+                                Text("Wybrano kategorię dokumentacji. Rzeczywiste materiały pojawią się po dodaniu zweryfikowanych danych dla konkretnego pojazdu.",
+                                    color = Muted, fontSize = 13.sp)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Każdy materiał będzie miał źródło, datę weryfikacji i oznaczenie zakresu zastosowania.",
+                                    color = Blue, fontSize = 12.sp)
+                            }
                         }
                     }
-                    item { FeatureCard("Diagnostyka", "Kody błędów i możliwe przyczyny usterek") { selectedTab = "Diagnostyka" } }
-                    item { FeatureCard("Serwis", "Naprawy, koszty, części i historia") { selectedTab = "Serwis" } }
-                    item { FeatureCard("Katalog pojazdów", "Marki, modele, generacje i silniki") { selectedTab = "Pojazdy" } }
-                    item { FeatureCard("Dane techniczne", "Parametry, płyny i informacje serwisowe") { selectedTab = "Dane" } }
-                } else {
-                    item {
-                        CardBlock {
-                            Text(selectedTab, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(8.dp))
-                            Text(when (selectedTab) {
-                                "Diagnostyka" -> "Wyszukiwarka kodów OBD2, opisy objawów i możliwe przyczyny usterek."
-                                "Serwis" -> "Historia napraw, koszty części, robocizna i dokumentacja serwisowa."
-                                "Pojazdy" -> "Katalog marek, modeli, generacji i wersji silnikowych."
-                                "Dane" -> "Dane techniczne, płyny, momenty dokręcania, bezpieczniki i schematy."
-                                "Konto" -> "Logowanie, rejestracja i synchronizacja danych. Role kierowcy i mechanika."
-                                else -> "Wybierz moduł."
-                            }, color = Muted, fontSize = 14.sp)
-                            if (selectedTab == "Dane") {
+                    else -> {
+                        item {
+                            CardBlock {
+                                Text(selectedTab, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(8.dp))
-                                Text("Źródło i poziom wiarygodności będą widoczne przy każdej informacji.",
-                                    color = Blue, fontSize = 12.sp)
+                                Text(when (selectedTab) {
+                                    "Diagnostyka" -> "Wyszukiwarka kodów OBD2, opisy objawów, możliwe przyczyny i procedury pomiarowe."
+                                    "Serwis" -> "Historia napraw, koszty części, robocizna i dokumentacja serwisowa."
+                                    "Pojazdy" -> "Katalog marek, modeli, generacji i wersji silnikowych."
+                                    "Konto" -> "Logowanie, rejestracja i synchronizacja danych. Role kierowcy i mechanika."
+                                    else -> "Wybierz moduł."
+                                }, color = Muted, fontSize = 14.sp)
                             }
                         }
                     }
@@ -133,6 +163,24 @@ private fun FeatureCard(title: String, description: String, onClick: () -> Unit)
                 Text(description, color = Muted, fontSize = 13.sp)
             }
             Text("›", color = Blue, fontSize = 30.sp)
+        }
+    }
+}
+
+@Composable
+private fun DocumentationCard(title: String, description: String, selected: String, onClick: (String) -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = if (selected == title) Color(0xFF172B45) else Surface),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().clickable { onClick(title) }
+    ) {
+        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Spacer(Modifier.height(3.dp))
+                Text(description, color = Muted, fontSize = 12.sp)
+            }
+            Text("›", color = Blue, fontSize = 26.sp)
         }
     }
 }
