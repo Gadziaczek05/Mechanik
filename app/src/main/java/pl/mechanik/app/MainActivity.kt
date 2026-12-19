@@ -40,6 +40,14 @@ fun MechanikApp() {
     var year by remember { mutableStateOf("") }
     var engine by remember { mutableStateOf("") }
     var dtcQuery by remember { mutableStateOf("") }
+    var serviceRecords by remember { mutableStateOf(loadServiceRecords(context)) }
+    var serviceVehicleKey by remember { mutableStateOf("") }
+    var serviceDate by remember { mutableStateOf("") }
+    var serviceMileage by remember { mutableStateOf("") }
+    var serviceTitle by remember { mutableStateOf("") }
+    var servicePartsCost by remember { mutableStateOf("") }
+    var serviceLaborCost by remember { mutableStateOf("") }
+    var serviceNotes by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Start") }
     var role by remember { mutableStateOf("Kierowca") }
     var selectedDocumentation by remember { mutableStateOf("Schematy elektryczne") }
@@ -179,6 +187,101 @@ fun MechanikApp() {
                                 Spacer(Modifier.height(8.dp))
                                 Text("Każdy materiał będzie miał źródło, datę weryfikacji i oznaczenie zakresu zastosowania.",
                                     color = Blue, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    "Serwis" -> {
+                        val selectedVehicle = vehicles.firstOrNull { vehicleKey(it) == serviceVehicleKey }
+                        val visibleRecords = serviceRecords.filter { it.vehicleKey == serviceVehicleKey }
+                            .sortedByDescending { it.date }
+                        item {
+                            CardBlock {
+                                Text("Historia serwisowa", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Spacer(Modifier.height(8.dp))
+                                if (vehicles.isEmpty()) {
+                                    Text("Najpierw dodaj pojazd w zakładce Pojazdy. Wpisy serwisowe są przypisywane do konkretnego samochodu.", color = Muted, fontSize = 13.sp)
+                                } else {
+                                    Text("Wybierz samochód", color = Muted, fontSize = 12.sp)
+                                    var vehicleMenuExpanded by remember { mutableStateOf(false) }
+                                    Box {
+                                        OutlinedButton(onClick = { vehicleMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                            Text(selectedVehicle?.let { "${it.make} ${it.model}" } ?: "Wybierz pojazd")
+                                        }
+                                        DropdownMenu(expanded = vehicleMenuExpanded, onDismissRequest = { vehicleMenuExpanded = false }) {
+                                            vehicles.forEach { vehicle ->
+                                                DropdownMenuItem(
+                                                    text = { Text("${vehicle.make} ${vehicle.model} ${vehicle.year}".trim()) },
+                                                    onClick = {
+                                                        serviceVehicleKey = vehicleKey(vehicle)
+                                                        vehicleMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Dodaj wpis serwisowy", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    OutlinedTextField(value = serviceDate, onValueChange = { serviceDate = it }, label = { Text("Data, np. 2026-12-19") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = serviceMileage, onValueChange = { serviceMileage = it }, label = { Text("Przebieg w km") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = serviceTitle, onValueChange = { serviceTitle = it }, label = { Text("Wykonana czynność") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = servicePartsCost, onValueChange = { servicePartsCost = it }, label = { Text("Koszt części, zł") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = serviceLaborCost, onValueChange = { serviceLaborCost = it }, label = { Text("Koszt robocizny, zł") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = serviceNotes, onValueChange = { serviceNotes = it }, label = { Text("Notatki, użyte części, uwagi") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(
+                                        onClick = {
+                                            val record = ServiceRecord(
+                                                id = System.currentTimeMillis().toString(),
+                                                vehicleKey = serviceVehicleKey,
+                                                date = serviceDate.trim(),
+                                                mileage = serviceMileage.trim(),
+                                                title = serviceTitle.trim(),
+                                                partsCost = servicePartsCost.replace(",", ".").toDoubleOrNull() ?: 0.0,
+                                                laborCost = serviceLaborCost.replace(",", ".").toDoubleOrNull() ?: 0.0,
+                                                notes = serviceNotes.trim()
+                                            )
+                                            val updated = serviceRecords + record
+                                            serviceRecords = updated
+                                            saveServiceRecords(context, updated)
+                                            serviceDate = ""; serviceMileage = ""; serviceTitle = ""
+                                            servicePartsCost = ""; serviceLaborCost = ""; serviceNotes = ""
+                                        },
+                                        enabled = selectedVehicle != null && serviceDate.isNotBlank() && serviceTitle.isNotBlank(),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Zapisz wpis serwisowy") }
+                                    Text("Koszty są zapisywane jako wartości liczbowe. Puste lub nieprawidłowe kwoty zostaną zapisane jako 0 zł.", color = Muted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                        if (selectedVehicle != null) {
+                            item {
+                                Text("WPISY DLA: ${selectedVehicle.make} ${selectedVehicle.model}", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (visibleRecords.isEmpty()) {
+                                item {
+                                    CardBlock {
+                                        Text("Brak historii serwisowej", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text("Dodaj pierwszy wpis, aby rozpocząć historię napraw i kosztów tego pojazdu.", color = Muted, fontSize = 13.sp)
+                                    }
+                                }
+                            } else {
+                                items(visibleRecords.size) { index ->
+                                    val record = visibleRecords[index]
+                                    CardBlock {
+                                        Text(record.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                        Text("${record.date}  •  ${record.mileage.ifBlank { "Brak przebiegu" }} km", color = Muted, fontSize = 12.sp)
+                                        Text("Części: ${"%.2f".format(java.util.Locale.US, record.partsCost)} zł   Robocizna: ${"%.2f".format(java.util.Locale.US, record.laborCost)} zł",
+                                            color = Color.White, fontSize = 13.sp)
+                                        Text("Razem: ${"%.2f".format(java.util.Locale.US, record.partsCost + record.laborCost)} zł",
+                                            color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        if (record.notes.isNotBlank()) Text(record.notes, color = Muted, fontSize = 12.sp)
+                                        TextButton(onClick = {
+                                            val updated = serviceRecords.filterNot { it.id == record.id }
+                                            serviceRecords = updated
+                                            saveServiceRecords(context, updated)
+                                        }) { Text("Usuń wpis", color = Color(0xFFFF7B7B)) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -388,3 +491,54 @@ private val dtcDatabase = listOf(
         listOf("Rozładowany lub zużyty akumulator", "Problem z alternatorem lub regulatorem", "Luźne klemy, przewody masowe lub połączenia zasilania"),
         listOf("Zmierz napięcie akumulatora po postoju", "Sprawdź ładowanie pod obciążeniem zgodnie ze specyfikacją pojazdu", "Skontroluj klemy, przewody masowe i spadki napięcia"))
 )
+
+
+private data class ServiceRecord(
+    val id: String,
+    val vehicleKey: String,
+    val date: String,
+    val mileage: String,
+    val title: String,
+    val partsCost: Double,
+    val laborCost: Double,
+    val notes: String
+)
+
+private fun vehicleKey(vehicle: GarageVehicle): String =
+    listOf(vehicle.make, vehicle.model, vehicle.year, vehicle.engine).joinToString("|")
+
+private fun loadServiceRecords(context: android.content.Context): List<ServiceRecord> {
+    val raw = context.getSharedPreferences("mechanik_service", android.content.Context.MODE_PRIVATE)
+        .getString("records", "[]") ?: "[]"
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            ServiceRecord(
+                item.optString("id"), item.optString("vehicleKey"), item.optString("date"),
+                item.optString("mileage"), item.optString("title"), item.optDouble("partsCost"),
+                item.optDouble("laborCost"), item.optString("notes")
+            )
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun saveServiceRecords(context: android.content.Context, records: List<ServiceRecord>) {
+    val array = JSONArray()
+    records.forEach { record ->
+        array.put(JSONObject().apply {
+            put("id", record.id)
+            put("vehicleKey", record.vehicleKey)
+            put("date", record.date)
+            put("mileage", record.mileage)
+            put("title", record.title)
+            put("partsCost", record.partsCost)
+            put("laborCost", record.laborCost)
+            put("notes", record.notes)
+        })
+    }
+    context.getSharedPreferences("mechanik_service", android.content.Context.MODE_PRIVATE)
+        .edit().putString("records", array.toString()).apply()
+}
