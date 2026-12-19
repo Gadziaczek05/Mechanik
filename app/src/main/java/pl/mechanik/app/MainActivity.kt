@@ -39,6 +39,7 @@ fun MechanikApp() {
     var model by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
     var engine by remember { mutableStateOf("") }
+    var dtcQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Start") }
     var role by remember { mutableStateOf("Kierowca") }
     var selectedDocumentation by remember { mutableStateOf("Schematy elektryczne") }
@@ -91,6 +92,63 @@ fun MechanikApp() {
                         item { FeatureCard("Schematy i dokumentacja", "Schematy elektryczne, procedury napraw i dane serwisowe") { selectedTab = "Schematy" } }
                         item { FeatureCard("Serwis", "Naprawy, koszty, części i historia") { selectedTab = "Serwis" } }
                         item { FeatureCard("Katalog pojazdów", "Marki, modele, generacje i silniki") { selectedTab = "Pojazdy" } }
+                    }
+                    "Diagnostyka" -> {
+                        val normalizedQuery = dtcQuery.trim().uppercase()
+                        val matches = dtcDatabase.filter { entry ->
+                            normalizedQuery.isBlank() ||
+                                entry.code.contains(normalizedQuery) ||
+                                entry.title.contains(normalizedQuery, ignoreCase = true) ||
+                                entry.description.contains(normalizedQuery, ignoreCase = true)
+                        }
+                        item {
+                            CardBlock {
+                                Text("Wyszukiwarka kodów OBD2", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = dtcQuery,
+                                    onValueChange = { dtcQuery = it },
+                                    label = { Text("Wpisz kod, np. P0300") },
+                                    placeholder = { Text("Kod lub nazwa usterki") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text("Lokalna baza przykładowych kodów ogólnych OBD2. Nie zastępuje odczytu sterownika ani dokumentacji producenta.",
+                                    color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                        if (matches.isEmpty()) {
+                            item {
+                                CardBlock {
+                                    Text("Nie znaleziono kodu", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("Sprawdź zapis kodu. Baza będzie rozszerzana i nie obejmuje jeszcze kodów specyficznych dla producentów.", color = Muted, fontSize = 13.sp)
+                                }
+                            }
+                        } else {
+                            items(matches.size) { index ->
+                                val entry = matches[index]
+                                CardBlock {
+                                    Text(entry.code, color = Blue, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                    Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(entry.description, color = Muted, fontSize = 13.sp)
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("MOŻLIWE PRZYCZYNY", color = Blue, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    entry.causes.forEach { cause ->
+                                        Text("• $cause", color = Color.White, fontSize = 13.sp)
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("WSTĘPNE KROKI KONTROLNE", color = Blue, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    entry.checks.forEachIndexed { checkIndex, check ->
+                                        Text("${checkIndex + 1}. $check", color = Color.White, fontSize = 13.sp)
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Zakres: ogólny kod OBD2. Potwierdź procedurę i wartości pomiarowe w dokumentacji konkretnego pojazdu. Nie wymieniaj części wyłącznie na podstawie kodu.",
+                                        color = Muted, fontSize = 11.sp)
+                                }
+                            }
+                        }
                     }
                     "Schematy" -> {
                         item {
@@ -288,3 +346,45 @@ private fun saveVehicles(context: android.content.Context, vehicles: List<Garage
     context.getSharedPreferences("mechanik_garage", android.content.Context.MODE_PRIVATE)
         .edit().putString("vehicles", array.toString()).apply()
 }
+
+
+private data class DtcEntry(
+    val code: String,
+    val title: String,
+    val description: String,
+    val causes: List<String>,
+    val checks: List<String>
+)
+
+private val dtcDatabase = listOf(
+    DtcEntry("P0100", "Obwód przepływomierza MAF", "Sterownik wykrył nieprawidłowość w obwodzie pomiaru masy przepływającego powietrza.",
+        listOf("Uszkodzone złącze lub przewody MAF", "Zanieczyszczony albo uszkodzony przepływomierz", "Nieszczelność dolotu lub problem z zasilaniem czujnika"),
+        listOf("Odczytaj parametry bieżące MAF i porównaj je z danymi producenta", "Sprawdź złącze, przewody, zasilanie i masę według schematu", "Skontroluj szczelność układu dolotowego")),
+    DtcEntry("P0115", "Obwód czujnika temperatury płynu", "Nieprawidłowy sygnał obwodu czujnika temperatury płynu chłodzącego silnik.",
+        listOf("Przerwa lub zwarcie w instalacji", "Uszkodzony czujnik ECT", "Problem ze złączem lub masą czujnika"),
+        listOf("Na zimnym silniku porównaj odczyt ECT z temperaturą otoczenia", "Sprawdź złącze i wiązkę", "Zmierz rezystancję czujnika zgodnie z charakterystyką producenta")),
+    DtcEntry("P0171", "Mieszanka zbyt uboga, bank 1", "Sterownik wykrywa zbyt dużą korektę paliwową w kierunku wzbogacenia mieszanki.",
+        listOf("Nieszczelność dolotu lub podciśnienia", "Zaniżony pomiar MAF", "Niskie ciśnienie paliwa lub nieszczelność wydechu przed sondą"),
+        listOf("Odczytaj STFT i LTFT na biegu jałowym oraz przy podwyższonych obrotach", "Wykonaj kontrolę szczelności dolotu", "Sprawdź ciśnienie paliwa i parametry MAF według danych pojazdu")),
+    DtcEntry("P0201", "Obwód wtryskiwacza cylindra 1", "Sterownik wykrył usterkę obwodu sterowania wtryskiwaczem pierwszego cylindra.",
+        listOf("Uszkodzona wiązka lub złącze wtryskiwacza", "Usterka wtryskiwacza", "Problem ze stopniem sterującym ECU"),
+        listOf("Sprawdź złącze i ciągłość przewodów przy wyłączonym zasilaniu", "Zweryfikuj zasilanie i sygnał sterujący zgodnie ze schematem", "Porównaj parametry wtryskiwaczy zgodnie z procedurą producenta")),
+    DtcEntry("P0300", "Losowe lub wielokrotne wypadanie zapłonów", "Sterownik wykrył wypadanie zapłonów w wielu cylindrach lub bez wskazania jednego cylindra.",
+        listOf("Zużyte świece lub uszkodzone cewki", "Problemy z paliwem lub ciśnieniem paliwa", "Nieszczelność dolotu, kompresja lub rozrząd"),
+        listOf("Odczytaj liczniki wypadania zapłonów i kody towarzyszące", "Sprawdź świece, cewki i ich złącza", "Jeżeli zapłon i paliwo są prawidłowe, sprawdź kompresję i szczelność dolotu")),
+    DtcEntry("P0301", "Wypadanie zapłonów, cylinder 1", "Sterownik wykrył wypadanie zapłonów w pierwszym cylindrze.",
+        listOf("Świeca lub cewka cylindra 1", "Wtryskiwacz lub jego instalacja", "Niska kompresja albo nieszczelność mechaniczna"),
+        listOf("Sprawdź świecę i cewkę cylindra 1", "Zweryfikuj sterowanie wtryskiwaczem", "W razie potrzeby wykonaj pomiar kompresji i próbę szczelności cylindra")),
+    DtcEntry("P0420", "Wydajność katalizatora poniżej progu, bank 1", "Monitor katalizatora wykrył skuteczność konwersji poniżej progu diagnostycznego.",
+        listOf("Zużyty lub uszkodzony katalizator", "Nieszczelność układu wydechowego", "Nieprawidłowa praca sond lambda lub usterki spalania"),
+        listOf("Sprawdź kody dotyczące mieszanki i wypadania zapłonów", "Skontroluj szczelność wydechu", "Porównaj przebiegi sond i warunki testu z dokumentacją producenta")),
+    DtcEntry("P0442", "Mała nieszczelność układu EVAP", "Układ kontroli par paliwa wykrył niewielką nieszczelność.",
+        listOf("Niedokręcony lub nieszczelny korek wlewu paliwa", "Nieszczelny przewód lub złącze EVAP", "Usterka zaworu odpowietrzania lub purge"),
+        listOf("Sprawdź korek i uszczelkę wlewu", "Obejrzyj przewody i złącza EVAP", "Wykonaj test dymem zgodnie z procedurą serwisową")),
+    DtcEntry("P0500", "Sygnał czujnika prędkości pojazdu", "Sterownik nie otrzymuje prawidłowego sygnału prędkości pojazdu.",
+        listOf("Uszkodzony czujnik prędkości lub pierścień impulsowy", "Przerwa w przewodach lub korozja złącza", "Problem z zasilaniem lub komunikacją modułów"),
+        listOf("Porównaj prędkość pojazdu w danych bieżących różnych modułów", "Sprawdź czujnik, przewody i złącza", "Zweryfikuj sygnał oscyloskopem według dokumentacji pojazdu")),
+    DtcEntry("P0562", "Niskie napięcie instalacji", "Sterownik wykrył napięcie zasilania poniżej oczekiwanego zakresu.",
+        listOf("Rozładowany lub zużyty akumulator", "Problem z alternatorem lub regulatorem", "Luźne klemy, przewody masowe lub połączenia zasilania"),
+        listOf("Zmierz napięcie akumulatora po postoju", "Sprawdź ładowanie pod obciążeniem zgodnie ze specyfikacją pojazdu", "Skontroluj klemy, przewody masowe i spadki napięcia"))
+)
